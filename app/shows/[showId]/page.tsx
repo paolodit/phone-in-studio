@@ -61,7 +61,7 @@ export default async function ShowDetailPage({ params, searchParams }: { params:
   const aiHostConfig = object(aiHostSetting?.config);
 
   return <main className="shell">
-    <StudioNav />
+    <StudioNav activeShowId={show.id} />
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex items-center gap-4"><ChannelArtwork title={show.title} identity={readShowIdentity(show.brandingConfig, show.title)} compact decorative className="h-16 w-16 shrink-0 rounded-xl" /><div>
         <p className="eyebrow"><Link href="/shows" className="hover:text-cyan-200">Shows</Link> / {show.status}</p>

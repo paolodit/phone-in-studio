@@ -5,6 +5,8 @@ import { readyTestPack } from "./fixtures/starter-pack";
 import { readBackgroundMusic } from "@/lib/background-music";
 import { callerFormSchema } from "@/lib/schemas";
 import { showIdentitySchema } from "@/lib/show-identity";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 describe("starter pack catalogue", () => {
   it("keeps the requested entry order and human-hosted default", () => {
@@ -44,6 +46,20 @@ describe("starter pack catalogue", () => {
     expect(starterPackMenu.every((item) => !Object.hasOwn(item, "cast") && !Object.hasOwn(item, "instructions"))).toBe(true);
     expect(starterPackMenu[0].guests).toHaveLength(6);
     for (const guest of starterPacks[0].cast) expect(JSON.stringify(starterPackMenu)).not.toContain(guest.caller.hiddenTruth);
+  });
+  it("bundles a distinct playable opening and accessible transcript for every released pack", () => {
+    const available = starterPackMenu.filter((pack) => !pack.unavailableReason);
+    expect(new Set(available.map((pack) => pack.opening?.src)).size).toBe(available.length);
+    for (const pack of available) {
+      const opening = pack.opening!;
+      expect(opening.speaker).toBe(pack.guests[0].name);
+      expect(opening.transcript.length).toBeGreaterThan(40);
+      expect(opening.src).toMatch(/^\/audio\/openings\/[a-z]+\.mp3$/);
+      const bytes = readFileSync(join(process.cwd(), "public", opening.src));
+      expect(bytes.byteLength).toBeGreaterThan(8_000);
+      expect(bytes.toString("ascii", 0, 3)).toBe("ID3");
+    }
+    expect(starterPackMenu.find((pack) => pack.mode === "auto")?.opening).toBeUndefined();
   });
   it("won't release a pack with the wrong count, repeated guest ID or missing presenter", () => {
     const pack = readyTestPack(); expect(starterPackIssue(pack)).toBeNull();

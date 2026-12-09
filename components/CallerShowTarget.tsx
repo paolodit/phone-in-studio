@@ -8,7 +8,7 @@ type ShowOption = {
   status: string;
 };
 
-export function CallerShowTarget({ shows, selectedShowId }: { shows: ShowOption[]; selectedShowId: string }) {
+export function CallerShowTarget({ shows, selectedShowId }: { shows: ShowOption[]; selectedShowId: string | null }) {
   const selectShow = (showId: string) => {
     const url = new URL(window.location.href);
     url.searchParams.set("show", showId);
@@ -20,6 +20,6 @@ export function CallerShowTarget({ shows, selectedShowId }: { shows: ShowOption[
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-300/10 text-cyan-200"><Radio className="h-5 w-5" /></span>
       <div><p className="eyebrow">One-click queue</p><p className="mt-1 text-xs text-slate-400">Choose a show, then use Add to show below.</p></div>
     </div>
-    <label className="min-w-[16rem]"><span className="label">Send callers to</span><select className="field !mt-1" value={selectedShowId} onChange={(event) => selectShow(event.target.value)}>{shows.map((show) => <option key={show.id} value={show.id}>{show.title} · {show.status.toLowerCase()}</option>)}</select></label>
+    <label className="w-full min-w-0 sm:w-auto sm:max-w-full"><span className="label">Send callers to</span><select className="field !mt-1" value={selectedShowId ?? ""} onChange={(event) => selectShow(event.target.value)}>{!selectedShowId && <option value="" disabled>Choose an available channel</option>}{shows.map((show) => <option key={show.id} value={show.id}>{show.title} · {show.status.toLowerCase()}</option>)}</select></label>
   </section>;
 }

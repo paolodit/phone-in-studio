@@ -7,9 +7,10 @@ import { prisma } from "@/lib/prisma";
 
 const record = (value: unknown) => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
-export default async function CallerTestPage({ params }: { params: Promise<{ callerId: string }> }) {
+export default async function CallerTestPage({ params, searchParams }: { params: Promise<{ callerId: string }>; searchParams: Promise<{ show?: string }> }) {
   await requireAdmin();
   const { callerId } = await params;
+  const { show } = await searchParams;
   const caller = await prisma.caller.findUniqueOrThrow({ where: { id: callerId }, include: { assets: true } });
   const performance = record(caller.performance);
   const portrait = caller.assets.find((asset) => asset.type === "PORTRAIT");
@@ -25,5 +26,5 @@ export default async function CallerTestPage({ params }: { params: Promise<{ cal
     voiceId: typeof performance.voiceId === "string" ? performance.voiceId : "marin",
   };
 
-  return <main className="shell"><StudioNav /><div className="mb-5"><Link href={`/callers/${caller.id}`} className="button-secondary"><ArrowLeft className="h-4 w-4" /> Back to caller</Link></div><CallerTestStudio caller={profile} /></main>;
+  return <main className="shell"><StudioNav activeShowId={show} /><div className="mb-5"><Link href={`/callers/${caller.id}${show ? `?show=${encodeURIComponent(show)}` : ""}`} className="button-secondary"><ArrowLeft className="h-4 w-4" /> Back to caller</Link></div><CallerTestStudio caller={profile} /></main>;
 }

@@ -4,6 +4,7 @@ import { callerSnapshotSchema } from "@/lib/schemas";
 import { prisma } from "@/lib/prisma";
 import { publishShowUpdate } from "@/lib/events";
 import { readShowIdentity } from "@/lib/show-identity";
+import { publicVerdict, verdictRequest, verdictPackId, type HostVerdict } from "@/lib/verdict";
 import { publicCallerFromSnapshot, type BroadcastSnapshot } from "@/lib/public-show";
 import { transitionShow } from "@/lib/show-state";
 import type { StudioControlAction } from "@/lib/schemas";
@@ -19,6 +20,7 @@ export async function getBroadcastSnapshot(showId: string): Promise<BroadcastSna
       updatedAt: true,
       currentQueueItemId: true,
       currentVisualAssetId: true,
+      currentVerdict: true,
       brandingConfig: true,
     },
   });
@@ -31,6 +33,9 @@ export async function getBroadcastSnapshot(showId: string): Promise<BroadcastSna
     : null;
 
   const caller = current ? publicCallerFromSnapshot(current.callerSnapshot, show.currentVisualAssetId) : null;
+  // Before the call, the headline is the teaser. Don't even send the fuller copy.
+  if (caller && ["CALLER_INCOMING", "CALLER_CONNECTING"].includes(show.broadcastState)) caller.openingSummary = "";
+  const verdict = caller && publicVerdict(show.brandingConfig, show.broadcastState, show.currentVerdict, show.currentQueueItemId);
   const autoplay = readVisualAutoplay(show.brandingConfig);
   let visualPlaylist: VisualPlaylist | undefined;
   if (autoplay.enabled && current && show.broadcastState === "CALLER_LIVE") {
@@ -51,6 +56,7 @@ export async function getBroadcastSnapshot(showId: string): Promise<BroadcastSna
     broadcastState: show.broadcastState,
     updatedAt: show.updatedAt.toISOString(),
     caller,
+    ...(verdict ? { verdict } : {}),
     ...(visualPlaylist ? { visualPlaylist } : {}),
   };
 }
@@ -61,6 +67,20 @@ export async function canViewBroadcast(showId: string, token?: string) {
     select: { broadcastPublic: true, broadcastToken: true },
   });
   return Boolean(show && (show.broadcastPublic || (token && token === show.broadcastToken)));
+}
+
+export async function giveHostVerdict(showId: string, input: HostVerdict) {
+  const decision = verdictRequest.parse(input);
+  // A single conditional write protects against stale tabs, other packs and a
+  // caller hanging up between the host opening the panel and pressing Save.
+  const result = await prisma.show.updateMany({
+    where: { id: showId, status: "LIVE", broadcastState: "CALLER_LIVE", currentQueueItemId: decision.queueItemId,
+      brandingConfig: { path: ["starterPack", "id"], equals: verdictPackId } },
+    data: { currentVerdict: decision },
+  });
+  if (!result.count) return false;
+  publishShowUpdate(showId, await getBroadcastSnapshot(showId));
+  return true;
 }
 
 export async function applyShowControl(showId: string, action: StudioControlAction) {
@@ -118,7 +138,7 @@ export async function applyShowControl(showId: string, action: StudioControlActi
         currentQueueItemId,
         ...(action === "HOLD_CALLER" ? { currentVisualAssetId: heldVisualId } : {}),
         ...(action === "RESUME_CALLER" && autoplay.enabled ? { brandingConfig: { ...(show.brandingConfig as Prisma.JsonObject), visualAutoplay: { ...autoplay, startedAt: Date.now() } } } : {}),
-        ...(["CUE_NEXT", "END_CALL", "CALLER_HANGS_UP", "SKIP_CALLER", "EMERGENCY_STOP", "END_SHOW"].includes(action) ? { currentVisualAssetId: null } : {}),
+        ...(["CUE_NEXT", "END_CALL", "CALLER_HANGS_UP", "SKIP_CALLER", "EMERGENCY_STOP", "END_SHOW"].includes(action) ? { currentVisualAssetId: null, currentVerdict: Prisma.DbNull } : {}),
         ...(action === "START_SHOW" ? { startedAt: now } : {}),
         ...(action === "END_SHOW" ? { endedAt: now } : {}),
       },
@@ -211,7 +231,7 @@ export async function reactivateQueueItem(showId: string, queueItemId: string) {
     if (show.status === "ENDED" || show.broadcastState === "SHOW_ENDED") {
       await tx.show.update({
         where: { id: showId },
-        data: { status: "READY", broadcastState: "SHOW_IDLE", currentQueueItemId: null, currentVisualAssetId: null, endedAt: null },
+        data: { status: "READY", broadcastState: "SHOW_IDLE", currentQueueItemId: null, currentVisualAssetId: null, currentVerdict: Prisma.DbNull, endedAt: null },
       });
     }
   });
@@ -244,6 +264,7 @@ export async function resetShowForReplay(showId: string) {
         broadcastState: "SHOW_IDLE",
         currentQueueItemId: null,
         currentVisualAssetId: null,
+        currentVerdict: Prisma.DbNull,
         startedAt: null,
         endedAt: null,
       },

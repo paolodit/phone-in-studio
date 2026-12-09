@@ -14,7 +14,7 @@ function formToObject(formData: FormData) {
   return Object.fromEntries(formData.entries());
 }
 
-export async function createCallerAction(formData: FormData) {
+export async function createCallerAction(show: string | null, formData: FormData) {
   await requireAdmin();
   const input = callerFormSchema.parse(formToObject(formData));
   const structured = callerStructuredData(input);
@@ -39,7 +39,7 @@ export async function createCallerAction(formData: FormData) {
         : {}),
     },
   });
-  redirect(`/callers/${caller.id}`);
+  redirect(`/callers/${caller.id}${show ? `?show=${encodeURIComponent(show)}` : ""}`);
 }
 
 export async function updateCallerAction(callerId: string, formData: FormData) {

@@ -12,8 +12,13 @@ The three human-hosted packs are ready: **18 authored, independent guests**, eac
 
 ## Source of truth
 
+In **New channel → I’ll Take the Mic → Continue**, select a pack and choose **Hear the opening** to hear its first guest. Each short, original sample has a transcript, plays locally, and stops when you switch packs or close the wizard. It does not use a live voice provider, credits, or your microphone. The live performance is improvised.
+
+During a live call in a channel created from the verdict pack, use **Give your verdict** under the host questions. Choose an outcome and keep it private, or explicitly put it on screen. **Take off screen** restores the caller card without ending the call. The decision clears when the call ends or the queue advances; an active local recording gets a labelled moment when the host chooses a new outcome. **Test layouts → Preview a verdict card** lets you see it off air.
+
 - `lib/starter-packs.ts`: IDs, versions, pack names/descriptions, format instructions, independent cast, portraits, image queries/curated images, optional presenter and media/hosting defaults.
 - `lib/starter-casts.ts`: the authored human guest cards and safe public personality previews.
+- `lib/pack-openings.json`: public opening lines, readers and paths to the bundled MP3s in `public/audio/openings/`. The optional Windows authoring script `scripts/render-pack-openings.ps1` uses installed desktop speech synthesis and FFmpeg; neither is a runtime dependency.
 - `lib/show-identity.ts`: validated palettes, typography, labels and deterministic SVG channel artwork, shared by the wizard, switcher, Studio and broadcast.
 - `lib/channel-creation-options.ts`: public entry labels and default human-hosted choice.
 - `lib/channel-creation.ts`: validates and copies a pack, prepares media before the transaction, then atomically creates a Show, caller copies, queue snapshots and optional presenter/module settings.

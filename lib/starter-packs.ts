@@ -1,6 +1,7 @@
 import type { CallerFormInput } from "@/lib/schemas";
 import type { ShowFormatId, VoiceProviderId } from "@/lib/show-format";
-import type { StarterPackMenuItem } from "@/lib/channel-creation-options";
+import type { StarterPackMenuItem, PackOpening } from "@/lib/channel-creation-options";
+import openings from "@/lib/pack-openings.json";
 import type { ShowIdentity } from "@/lib/show-identity";
 import { verdictCast, revelationsCast, jokeCast } from "@/lib/starter-casts";
 
@@ -24,6 +25,7 @@ export type StarterPack = {
   editorialStatus: "awaiting-cast" | "awaiting-theme-and-cast" | "ready";
   cast: readonly StarterGuest[];
   presenter?: StarterPresenter;
+  opening?: PackOpening;
   imagery: { query: string; imagesPerGuest: number };
   identity: ShowIdentity;
   defaults: {
@@ -49,7 +51,7 @@ export const starterPacks: readonly StarterPack[] = [
     id: "am-i-the-asshole", version: 1, mode: "human", name: "Am I the A**hole?",
     description: "Personal disputes, uncomfortable details and your verdict. Question each caller before deciding who was in the wrong.",
     instructions: "Callers explain a specific personal dispute from their own perspective. Let the human host ask questions, uncover relevant details and deliver a verdict. Do not deliver the host’s verdict for them. React naturally to a fair challenge; do not force every story towards the same answer.",
-    formatId: "advice", expectedGuests: 6, editorialStatus: "ready", cast: verdictCast,
+    formatId: "advice", expectedGuests: 6, editorialStatus: "ready", cast: verdictCast, opening: openings["am-i-the-asshole"],
     identity: { palette: "paper", font: "editorial", motif: "verdict", label: "YOUR CALL. YOUR VERDICT.", tagline: "Two sides. One host. No easy answers.", artworkUrl: null },
     imagery: { query: "everyday life home objects", imagesPerGuest: 3 }, defaults: defaults("cool-vibes"),
   },
@@ -57,7 +59,7 @@ export const starterPacks: readonly StarterPack[] = [
     id: "who-booked-these-guests", version: 1, mode: "human", name: "Who Booked These Guests?",
     description: "Outrageous personal stories and unexpected revelations, with the energy of a Jerry Springer-style phone-in.",
     instructions: "Bring a heightened, fictional personal story with specific stakes and surprising revelations. Give the host room to question, challenge and react. Reveal details through conversation, not an opening monologue. No shared cast relationships or staged confrontations between guests. Keep the drama in the story, not abuse of real people.",
-    formatId: "entertainment", expectedGuests: 6, editorialStatus: "ready", cast: revelationsCast,
+    formatId: "entertainment", expectedGuests: 6, editorialStatus: "ready", cast: revelationsCast, opening: openings["who-booked-these-guests"],
     identity: { palette: "electric", font: "poster", motif: "burst", label: "EXPECT THE UNEXPECTED", tagline: "The line is open. The stories are something else.", artworkUrl: null },
     imagery: { query: "telephone colorful living room", imagesPerGuest: 3 }, defaults: defaults("local-forecast"),
   },
@@ -65,7 +67,7 @@ export const starterPacks: readonly StarterPack[] = [
     id: "bad-joke-hotline", version: 1, mode: "human", name: "Bad Joke Hotline",
     description: "Six comedy personalities, questionable delivery and jokes that may need explaining. You decide when to move on.",
     instructions: "Bring the caller’s own prepared jokes and distinctive comedy style. Tell one joke at a time and let the host respond. Questionable delivery is part of the caller’s personality, not a reason to ignore interruptions. Stay in a responsive phone conversation; do not turn the call into a stand-up monologue.",
-    formatId: "entertainment", expectedGuests: 6, editorialStatus: "ready", cast: jokeCast,
+    formatId: "entertainment", expectedGuests: 6, editorialStatus: "ready", cast: jokeCast, opening: openings["bad-joke-hotline"],
     identity: { palette: "butter", font: "mono", motif: "waves", label: "GROAN-UPS WELCOME", tagline: "Six comic voices. Absolutely no laugh guarantee.", artworkUrl: null },
     imagery: { query: "comedy microphone stage", imagesPerGuest: 3 }, defaults: defaults("lobby-time"),
   },
@@ -92,5 +94,6 @@ export function starterPackIssue(pack: StarterPack): string | null {
 export const starterPackMenu: StarterPackMenuItem[] = starterPacks.map((pack) => ({
   id: pack.id, mode: pack.mode, name: pack.name, description: pack.description,
   expectedGuests: pack.expectedGuests, unavailableReason: starterPackIssue(pack),
+  ...(pack.opening ? { opening: pack.opening } : {}),
   identity: { ...pack.identity }, guests: pack.cast.map((guest) => ({ name: `${guest.caller.firstName} ${guest.caller.surnameInitial ?? ""}`.trim(), personality: guest.preview ?? "Independent caller", headline: guest.caller.issueHeadline })),
 }));

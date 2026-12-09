@@ -25,7 +25,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   return payload as T;
 }
 
-export function CallerIdeaLab() {
+export function CallerIdeaLab({ showId }: { showId?: string }) {
   const [sourceNotes, setSourceNotes] = useState("");
   const [callType, setCallType] = useState("auto");
   const [tone, setTone] = useState("auto");
@@ -134,8 +134,8 @@ export function CallerIdeaLab() {
     setBusy("save");
     setError(null);
     try {
-      const result = await postJson<{ callerId: string; editUrl?: string }>("/api/caller-workshop/save", { sourceNotes, callType, tone, premise: selectedPremise, draft });
-      const saved = { callerId: result.callerId, editUrl: result.editUrl ?? `/callers/${result.callerId}` };
+      const result = await postJson<{ callerId: string }>("/api/caller-workshop/save", { sourceNotes, callType, tone, premise: selectedPremise, draft });
+      const saved = { callerId: result.callerId, editUrl: `/callers/${encodeURIComponent(result.callerId)}${showId ? `?show=${encodeURIComponent(showId)}` : ""}` };
       setSavedDraft(saved);
       window.setTimeout(() => window.location.assign(saved.editUrl), 350);
     } catch (requestError) {

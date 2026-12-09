@@ -1,0 +1,17 @@
+{
+  "am-i-the-asshole": {
+    "speaker": "Mina R",
+    "transcript": "My brother sent a heart emoji. Lovely. It doesn't take Mum to the dentist, though, does it? So I sent him an invoice.",
+    "src": "/audio/openings/mina.mp3"
+  },
+  "who-booked-these-guests": {
+    "speaker": "Beverley C",
+    "transcript": "I was hired to play the bride's mum. Fixed the hem. Made the speech. Cried on cue. Now, do I put myself down for Christmas dinner or not?",
+    "src": "/audio/openings/beverley.mp3"
+  },
+  "bad-joke-hotline": {
+    "speaker": "Graham N",
+    "transcript": "My wife says my dad jokes aren't improving. But my spreadsheet says the groans are getting longer. That's engagement, surely?",
+    "src": "/audio/openings/graham.mp3"
+  }
+}

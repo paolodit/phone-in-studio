@@ -268,6 +268,10 @@ Open **Shows**, choose **New channel → Give Me the Keys**, then configure:
 
 Each show owns its own Studio, running order, options and output.
 
+Prefer a ready-made line-up? Choose **I’ll Take the Mic**, pick a pack and click **Hear the opening**. You’ll hear a short sample with a written transcript from its first guest without opening your mic or spending credits. All six guests are editable. The **Auto-run the Show** starter pack is **coming soon**; this does not change the separate optional AI Host module.
+
+In Studio, **+ Add callers** searches the library without leaving the desk. It adds to the named channel even if another producer is working on a different show. In the verdict pack, **Give your verdict** appears during a live call: keep the decision private or deliberately put the verdict card on the broadcast. If you’re recording locally, that decision also marks the moment.
+
 ### 4. Go live
 
 1. Open the show in **Studio** and start the show.

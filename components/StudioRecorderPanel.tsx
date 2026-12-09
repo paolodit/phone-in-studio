@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { BookmarkPlus, Circle, Pause, Play, Square } from "lucide-react";
 import { StudioRecorder, type RecorderState } from "@/lib/studio-recorder";
 import { recordingTime } from "@/lib/recording-model";
 
-export function StudioRecorderPanel({ showId, title, callerName, inputDeviceId, transcript, stopSignal, showEnded }: {
+export function StudioRecorderPanel({ showId, title, callerName, inputDeviceId, transcript, stopSignal, showEnded, momentRef }: {
   showId: string; title: string; callerName?: string; inputDeviceId?: string;
   transcript: { speaker: "HOST" | "CALLER"; text: string }[]; stopSignal: number; showEnded: boolean;
+  momentRef?: Ref<{ mark: (label: string) => void }>;
 }) {
   const recorder = useRef<StudioRecorder | null>(null);
   const [state, setState] = useState<RecorderState>("idle");
@@ -18,6 +19,9 @@ export function StudioRecorderPanel({ showId, title, callerName, inputDeviceId, 
   const [levels, setLevels] = useState({ tab: 0, mic: 0 });
   const [markers, setMarkers] = useState(0);
   const [label, setLabel] = useState("");
+  useImperativeHandle(momentRef, () => ({ mark(value) {
+    if (state === "recording" && recorder.current) { recorder.current.mark(value); setMarkers((n) => n + 1); }
+  } }), [state]);
   const active = state === "starting" || state === "recording" || state === "paused" || state === "saving";
   const previousTranscript = useRef(transcript);
   useEffect(() => {
