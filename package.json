@@ -3,10 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "overrides": {
-    "postcss": "$postcss",
-    "fast-uri": "3.1.9"
-  },
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev": "node scripts/local-dev-database.mjs dev",
@@ -38,12 +34,12 @@
     "@prisma/client": "^7.8.0",
     "dotenv": "^17.4.2",
     "lucide-react": "^1.24.0",
-    "next": "^15.5.25",
+    "next": "15.5.28",
     "pg": "^8.22.0",
-    "react": "19.1.1",
-    "react-dom": "19.1.1",
-    "sharp": "^0.35.5",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
     "zod": "4.6.7",
+    "sharp": "^0.35.5",
     "prisma": "^7.8.0"
   },
   "devDependencies": {
@@ -60,5 +56,9 @@
     "typescript": "5.8.3",
     "vitest": "4.1.12",
     "ws": "^8.21.3"
+  },
+  "overrides": {
+    "postcss": "$postcss",
+    "fast-uri": "3.1.9"
   }
 }
