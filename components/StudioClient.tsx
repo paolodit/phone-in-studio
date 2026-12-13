@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useHostedMode } from "@/components/HostedRuntime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Mic2, PauseCircle, PhoneOff, Volume2, SlidersHorizontal } from "lucide-react";
 import type { BroadcastSnapshot } from "@/lib/public-show";
@@ -17,6 +18,9 @@ import { VoiceRouteOptions } from "@/components/VoiceRouteOptions";
 import { resolveOpenAILiveVoice } from "@/lib/openai-live-voices";
 import { QueueOrderEditor } from "@/components/QueueOrderEditor";
 import { StudioRecorderPanel } from "@/components/StudioRecorderPanel";
+import { StudioGuestButton, StudioGuestPicker } from "@/components/StudioGuestPicker";
+import { HostQuestions, NextGuestCard, WrapShow } from "@/components/StudioHostCards";
+import { VerdictDesk } from "@/components/VerdictDesk";
 import { StudioOnAirTools } from "@/components/StudioOnAirTools";
 import { useVisualAutoplay } from "@/components/useVisualAutoplay";
 import { HostTurnScheduler } from "@/lib/host-turn-scheduler";
@@ -47,17 +51,19 @@ function StudioInstance({
   initialSnapshot,
   initialStudioState,
   initialVoiceProvider,
+  missingSettings,
 }: {
   showId: string;
   initialSnapshot: BroadcastSnapshot;
   initialStudioState: StudioState;
   initialVoiceProvider: VoiceProviderId;
+  missingSettings: Record<VoiceProviderId, string[]> | null;
 }) {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const displayedSnapshot = useVisualAutoplay(snapshot);
   const [visualSettingsBusy, setVisualSettingsBusy] = useState(false);
   const [studioState, setStudioState] = useState(initialStudioState);
-  const [message, setMessage] = useState("Your show is synced. The main action follows the current state of the line.");
+  const [message, setMessage] = useState("");
   const [voiceStatus, setVoiceStatus] = useState("No browser voice session");
   const [inputDevices, setInputDevices] = useState<{ id: string; label: string }[]>([]);
   const [inputDeviceId, setInputDeviceId] = useState("");
@@ -68,7 +74,10 @@ function StudioInstance({
   const [volume, setVolume] = useState(0.9);
   const [muted, setMuted] = useState(false);
   const [recordingStopSignal, setRecordingStopSignal] = useState(0);
-  const [voiceProvider, setVoiceProvider] = useState<VoiceProviderId>(initialVoiceProvider);
+  const hosted = useHostedMode();
+  const [voiceProvider, setVoiceProvider] = useState<VoiceProviderId>(hosted ? "openai-live" : initialVoiceProvider);
+  const missing = missingSettings?.[voiceProvider];
+  const setupHint = missing?.length ? `Add ${missing.join(" and ")} to .env.local and restart, or choose another route in Audio setup.` : "";
   const [sessionConnected, setSessionConnected] = useState(false);
   const [liveDirection, setLiveDirection] = useState<LiveDirection>({ ...neutralLiveDirection });
   const [transcript, setTranscript] = useState<{ speaker: "HOST" | "CALLER"; text: string }[]>([]);
@@ -141,7 +150,10 @@ function StudioInstance({
     return () => { audioChannelRef.current = null; channel.close(); };
   }, [showId]);
   const url = useMemo(() => `/api/shows/${showId}/events`, [showId]);
-  const caller = studioState.caller;
+  const caller = ["CALLER_INCOMING", "CALLER_CONNECTING", "CALLER_LIVE", "CALLER_ON_HOLD"].includes(snapshot.broadcastState) ? studioState.caller : null;
+  const recordingMoments = useRef<{ mark: (label: string) => void } | null>(null);
+  const queuedCallerIds = useMemo(() => studioState.queue.filter((row) => ["QUEUED", "CONNECTING", "LIVE"].includes(row.status)).map((row) => row.callerId), [studioState.queue]);
+  const firstUp = studioState.queue.find((row) => row.status === "QUEUED" && !row.isReserve);
   const callerTension = text(caller?.character.internalTension ?? caller?.character.comicContradiction);
   const callerWithheldDetail = text(caller?.story.hiddenTruth);
   const visualAssets = caller?.assets.filter((asset) => asset.type === "SUPPORTING_VISUAL") ?? [];
@@ -293,6 +305,7 @@ function StudioInstance({
 
   const connectRealtime = useCallback(async (updateBroadcastState: boolean) => {
     if (!caller) throw new Error("Cue a caller before connecting a voice session.");
+    if (setupHint) throw new Error(setupHint);
     connectionAbortRef.current?.abort();
     const connectionAbort = new AbortController();
     connectionAbortRef.current = connectionAbort;
@@ -342,7 +355,7 @@ function StudioInstance({
     setMessage(updateBroadcastState
       ? voiceProvider === "openai-live" ? "GPT-Live caller connected. The caller will open naturally and can listen while speaking." : `${voiceProviderLabel} caller connected. The caller will open the conversation, then respond after each host turn.`
       : "Caller browser audio reconnected. Resume the call when you are ready to put them on air.");
-  }, [caller, inputDeviceId, interruptionMode, persistTranscript, postControl, reportLevels, showId, snapshot.broadcastState, voiceProvider, voiceProviderLabel, volume]);
+  }, [caller, inputDeviceId, interruptionMode, persistTranscript, postControl, reportLevels, showId, snapshot.broadcastState, voiceProvider, voiceProviderLabel, volume, setupHint]);
 
   const playMockCaller = useCallback(() => {
     if (!caller) return;
@@ -359,7 +372,7 @@ function StudioInstance({
     utterance.onerror = () => setMessage("Mock browser speech could not start. Check that browser audio is not muted.");
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
-    setMessage("Playing an audible mock caller line. Choose Connect AI caller when you are ready for the live voice.");
+    setMessage("Playing one test line using browser speech. This caller won’t respond to your mic.");
   }, [caller]);
 
   const endBrowserAudio = useCallback(async () => {
@@ -444,6 +457,17 @@ function StudioInstance({
         } catch {
           setMessage("Call ended. There are no more callers in the queue.");
         }
+      } else if (action === "START_SHOW") {
+        setMessage("Show started. Bring in a caller to put their headline on the display.");
+      } else if (action === "CUE_NEXT") {
+        playCue("incoming");
+        setMessage("Headline on screen. The mic stays off until you answer.");
+      } else if (action === "END_SHOW") {
+        setMessage("That’s a wrap. Your show is off air.");
+      } else if (action === "SKIP_CALLER") {
+        setMessage("Caller skipped. You can bring them back from the finished list.");
+      } else if (action === "EMERGENCY_STOP") {
+        setMessage("All local audio stopped. You’re on a break.");
       } else if (action === "ANSWER_CALL") {
         playCue("connected");
         try {
@@ -554,6 +578,11 @@ function StudioInstance({
   const startMockCaller = useCallback(async () => {
     setBusy(true);
     try {
+      if (snapshot.broadcastState === "CALLER_INCOMING") {
+        startDefaultMusic();
+        await postControl("ANSWER_CALL");
+        playCue("connected");
+      }
       await postControl("MOCK_CONNECT");
       setVoiceStatus("Mock caller speaking");
       playMockCaller();
@@ -562,10 +591,11 @@ function StudioInstance({
     } finally {
       setBusy(false);
     }
-  }, [playMockCaller, postControl]);
+  }, [playMockCaller, postControl, snapshot.broadcastState, startDefaultMusic, playCue]);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || (event.key !== "Escape" && event.target instanceof HTMLElement && event.target.closest("input, textarea, select, button, a, summary, [contenteditable=true]"))) return;
       const controls: Record<string, StudioControlAction> = {
         " ": "INTERRUPT_CALLER",
@@ -650,6 +680,7 @@ function StudioInstance({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, button, a, summary, [contenteditable=true]"))) return;
       const key = event.key.toLowerCase();
       const builtIn = {
@@ -676,8 +707,9 @@ function StudioInstance({
 
   const broadcastState = snapshot.broadcastState;
   const showIsLive = studioState.showStatus === "LIVE";
-  const hasQueuedCaller = studioState.queue.some((item) => item.status === "QUEUED");
-  const canStart = ["DRAFT", "READY"].includes(studioState.showStatus) && broadcastState === "SHOW_IDLE";
+  const hasQueuedCaller = Boolean(firstUp);
+  const canStart = (["DRAFT", "READY"].includes(studioState.showStatus) && broadcastState === "SHOW_IDLE")
+    || (studioState.showStatus === "ENDED" && broadcastState === "SHOW_ENDED" && hasQueuedCaller);
   const canCueNext = showIsLive && hasQueuedCaller && ["SHOW_IDLE", "CALLER_ENDED", "SHOW_BREAK"].includes(broadcastState);
   const canAnswer = broadcastState === "CALLER_INCOMING";
   const callerIsLive = broadcastState === "CALLER_LIVE";
@@ -690,11 +722,14 @@ function StudioInstance({
     && ["SHOW_IDLE", "CALLER_ENDED", "SHOW_BREAK", "SHOW_ENDED"].includes(broadcastState);
   const canConnectAi = !sessionConnected && ["CALLER_CONNECTING", "CALLER_LIVE", "CALLER_ON_HOLD"].includes(broadcastState);
   const connectButtonLabel = `Connect ${voiceProvider === "openai-live" ? "GPT-Live" : voiceProvider === "gemini" ? "Gemini" : voiceProvider === "elevenlabs" ? "ElevenLabs" : voiceProvider === "fish" ? "Fish" : "OpenAI"} caller`;
-  const stateLabel = broadcastState.replaceAll("_", " ");
-  const nextStep = canStart
-    ? "Start the show to open the line."
+  const stateLabel = broadcastState === "SHOW_IDLE" ? (showIsLive ? "Line open" : "Off air") : broadcastState.replaceAll("_", " ");
+  const offerTestLine = setupHint && !sessionConnected && (callerCanSkip || callerIsLive);
+  const nextStep = offerTestLine
+    ? "Test one line on air using browser speech. No microphone or live conversation."
+    : canStart
+    ? firstUp ? "Start the show, bring in a guest, then answer." : "Add a caller to get started."
     : canCueNext
-      ? "Bring the first caller into the coming-up position."
+      ? "Put the next headline on screen. Your mic stays off."
     : canAnswer
         ? "This caller is coming up. Answer when you are ready to put them on air."
         : broadcastState === "CALLER_CONNECTING"
@@ -705,11 +740,13 @@ function StudioInstance({
             ? sessionConnected ? "Caller is live. Speak naturally, then pause for their reply." : `The caller is on air but browser voice is not connected. ${connectButtonLabel}, or use the mock line to test your speakers.`
               : canReplayQueue
                 ? "All callers have finished. Queue them all again for another run."
-                : "End the current call and the next caller will be prepared automatically.";
-  const primaryAction = canStart
+                : "Add a caller to keep going.";
+  const primaryAction = offerTestLine
+    ? { label: callerIsLive ? "Replay test line" : "Play test line on air", run: () => callerIsLive ? void control("MOCK_SPEAK") : void startMockCaller() }
+    : canStart
     ? { label: "Start show", run: () => void control("START_SHOW") }
     : canCueNext
-      ? { label: "Bring in first caller", run: () => void control("CUE_NEXT") }
+      ? { label: `Bring in ${firstUp?.name ?? "next caller"}`, run: () => void control("CUE_NEXT") }
       : canAnswer
         ? { label: `Answer ${caller?.name ?? "caller"}`, run: () => void control("ANSWER_CALL") }
         : broadcastState === "CALLER_CONNECTING"
@@ -792,17 +829,22 @@ function StudioInstance({
   }, [autoRunActive, studioState.aiHost?.enabled, studioState.aiHost?.mode, takeOverFromAi]);
 
   return <div className="space-y-4">
+    <StudioGuestPicker showId={showId} title={snapshot.title} live={showIsLive} queuedCallerIds={queuedCallerIds} onAdded={refreshStudio} />
     <section className="live-transport" aria-label="Live controls">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${callerIsLive ? "bg-rose-400" : callerIsHeld ? "bg-amber-300" : "bg-cyan-300"}`} /><p className="eyebrow">{stateLabel}</p><span className="text-xs text-slate-400">{sessionConnected ? voiceProviderLabel : "Audio not connected"}</span></div><p className="mt-1 text-sm font-bold text-white">{caller?.name ?? "Your live line"} <span className="font-normal text-slate-400">· {callerSpeaking ? "Speaking" : nextStep}</span></p></div>
         <div className="flex flex-wrap items-center gap-2">
           {primaryAction && <button type="button" disabled={busy} onClick={primaryAction.run} className="button-primary">{primaryAction.label}</button>}
+          {showIsLive && !autoRunActive && <WrapShow title={snapshot.title} busy={busy} onFinish={() => void control("END_SHOW")} />}
           {callerIsLive && sessionConnected && <><button type="button" disabled={busy} onClick={() => void control("INTERRUPT_CALLER")} className="button-primary">Take the floor <kbd className="shortcut-key">Space</kbd></button><button type="button" disabled={busy} aria-pressed={muted} onClick={() => void control(muted ? "UNMUTE_CALLER" : "MUTE_CALLER")} className="button-secondary"><Volume2 className="h-4 w-4" />{muted ? "Unmute" : "Mute"}</button><button type="button" disabled={busy} onClick={() => void control("HOLD_CALLER")} className="button-secondary"><PauseCircle className="h-4 w-4" />Hold</button></>}
           {callerCanEnd && <button type="button" disabled={busy} onClick={() => void control("END_CALL")} className="button-danger"><PhoneOff className="h-4 w-4" />End call</button>}
           {showIsLive && <button type="button" onClick={() => void control("EMERGENCY_STOP")} className="button-danger" title="Immediately stop all local audio (Escape)">Stop all <kbd className="shortcut-key">Esc</kbd></button>}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-xs"><p role="status" className="min-w-0 text-slate-300">{message}</p>{replyLatency !== null && <span className="shrink-0 text-cyan-200" title="Last semantic speech endpoint to caller stream start; excludes browser playout and end-of-turn detection">Last reply · {(replyLatency / 1000).toFixed(2)}s</span>}</div>
+      {setupHint && !sessionConnected && <div className="mt-2 border-t border-white/5 pt-2 text-xs leading-5 text-amber-200">
+        <b>{voiceProviderLabel} isn’t set up. </b>{setupHint}
+      </div>}
+      {(message || replyLatency !== null) && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2 text-xs"><p role="status" className="min-w-0 text-slate-300">{message}</p>{replyLatency !== null && <span className="shrink-0 text-cyan-200" title="Last semantic speech endpoint to caller stream start; excludes browser playout and end-of-turn detection">Last reply · {(replyLatency / 1000).toFixed(2)}s</span>}</div>}
       {sessionConnected && <div className="mt-2 flex flex-wrap items-center gap-4 border-t border-white/5 pt-2">
         {[["Host mic", levels.inputBands], ["Caller", levels.outputBands]] .map(([label, bands]) => <div key={label as string} className="flex items-center gap-2"><span className="text-[10px] font-bold uppercase text-slate-400">{label as string}</span><span className="flex h-4 w-20 items-end gap-0.5" aria-label={`${label} level`}>{(bands as number[]).map((band, index) => <i key={index} className="flex-1 rounded-sm bg-cyan-300" style={{ height: `${Math.max(8, band * 100)}%` }} />)}</span></div>)}
         <label className="ml-auto flex items-center gap-2 text-xs text-slate-400">Caller volume<input className="w-28 accent-cyan-300" type="range" min="0" max="1" step=".05" value={volume} onChange={(event) => void changeVolume(Number(event.target.value))} /></label>
@@ -811,21 +853,22 @@ function StudioInstance({
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,.85fr)]">
     <section className="space-y-5">
       <div className="panel panel-pad">
+        {!caller && <NextGuestCard key={firstUp?.id} showId={showId} row={firstUp} preview={studioState.nextGuest} offAir={!showIsLive} complete={canReplayQueue} />}
+        {caller && <>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow">Current caller</p>
-            <h2 className="mt-1 text-2xl font-black text-white">{caller?.name ?? "No caller selected"}</h2>
-            <p className="mt-1 text-sm text-slate-300">{caller ? `${caller.age ? `${caller.age} - ` : ""}${caller.location}${caller.occupation ? ` - ${caller.occupation}` : ""}` : "Cue the first queued caller after starting the show."}</p>
+            <h2 className="mt-1 text-2xl font-black text-white">{caller.name}</h2>
+            <p className="mt-1 text-sm text-slate-300">{[caller.age, caller.location, caller.occupation].filter(Boolean).join(" · ")}</p>
           </div>
           <span className={`status ${callerIsLive ? "animate-pulse bg-rose-700 text-white" : callerIsHeld ? "bg-amber-400 text-slate-950" : "bg-slate-700 text-slate-200"}`}>{stateLabel}</span>
         </div>
 
-        {caller && <>
           <div className="mt-4 grid grid-cols-[72px_minmax(0,1fr)] gap-4 sm:grid-cols-[100px_minmax(0,1fr)]">
             <div className="aspect-square overflow-hidden rounded-xl bg-slate-800">{snapshot.caller?.portraitUrl ? <img src={snapshot.caller.portraitUrl} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-4xl font-black text-cyan-200">{caller.name.slice(0, 1)}</div>}</div>
             <div>
               <p className="text-xl font-bold text-white">{caller.issueHeadline}</p>
-              <p className="mt-2 text-sm leading-6 text-slate-300">{caller.openingSummary}</p>
+              <p className="mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">{canAnswer || broadcastState === "CALLER_CONNECTING" ? "Summary · public once connected" : "On-air summary · visible to viewers"}</p><p className="mt-1 text-sm leading-6 text-slate-300">{caller.openingSummary}</p>
               <details className="mt-3"><summary className="cursor-pointer text-xs font-bold text-cyan-200">Private caller briefing</summary><div className="mt-3 grid gap-3 text-sm md:grid-cols-2">
                 <div><p className="label">Reason for calling</p><p className="mt-1 text-slate-200">{text(caller.story.surfaceProblem)}</p></div>
                 <div><p className="label">Desired outcome</p><p className="mt-1 text-slate-200">{text(caller.character.centralWant)}</p></div>
@@ -834,7 +877,8 @@ function StudioInstance({
               </div></details>
             </div>
           </div>
-          <div className="mt-4 grid gap-2">{textList(caller.hostSupport.suggestedQuestions).slice(0, 3).map((prompt) => <div key={prompt} className="rounded-lg border-l-2 border-cyan-400/30 bg-cyan-400/5 px-3 py-2 text-sm text-cyan-50">{prompt}</div>)}</div>
+          <HostQuestions key={caller.id} prompts={textList(caller.hostSupport.suggestedQuestions).slice(0, 3)} />
+          {callerIsLive && studioState.verdictDesk && <VerdictDesk key={studioState.verdictDesk.queueItemId} showId={showId} caller={caller.name} {...studioState.verdictDesk} onSaved={refreshStudio} mark={(label) => recordingMoments.current?.mark(label)} />}
         </>}
       </div>
 
@@ -864,7 +908,7 @@ function StudioInstance({
             ] as const).map(([key, label]) => <label key={key} className="rounded-lg bg-slate-950/70 p-2"><span className="flex items-center justify-between gap-2 text-xs"><b className="text-slate-200">{label}</b><span className="text-cyan-200">{directionLabels[key][liveDirection[key] + 2]}</span></span><input className="mt-2 w-full accent-cyan-300" type="range" min="-2" max="2" step="1" value={liveDirection[key]} onChange={(event) => setLiveDirection((current) => ({ ...current, [key]: Number(event.target.value) }))} /></label>)}
           </div>
         </div>}
-        {canConnectAi && <p className="mt-3 text-xs text-slate-400">The main action above creates a fresh, one-use connection for this caller. You never need to manage session credentials.</p>}
+        {canConnectAi && !setupHint && <p className="mt-3 text-xs text-slate-400">The main action above creates a fresh, one-use connection for this caller. You never need to manage session credentials.</p>}
         <details className="mt-3 rounded-xl border border-slate-700/60 bg-slate-950/50 p-3" open={!sessionConnected}><summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-200"><SlidersHorizontal className="h-4 w-4 text-cyan-300" />Audio setup <span className="ml-auto text-xs font-normal text-slate-400">{voiceStatus}</span></summary><div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
             <p className="label">Voice session</p>
@@ -892,8 +936,8 @@ function StudioInstance({
     </section>
 
     <aside className="space-y-5">
-      <div className="panel panel-pad"><div className="flex items-center justify-between gap-3"><p className="eyebrow">Up next</p><Link className="text-xs font-bold text-cyan-200" href={`/callers?show=${showId}`}>+ Add callers</Link></div><QueueOrderEditor showId={showId} items={studioState.queue} onReordered={refreshStudio} refreshOnReorder={false} /></div>
-      <StudioRecorderPanel showId={showId} title={snapshot.title} callerName={caller?.name} inputDeviceId={inputDeviceId || undefined} transcript={transcript} stopSignal={recordingStopSignal} showEnded={broadcastState === "SHOW_ENDED"} />
+      <div className="panel panel-pad"><div className="flex items-center justify-between gap-3"><p className="eyebrow">Up next</p><StudioGuestButton className="text-xs font-bold text-cyan-200">+ Add callers</StudioGuestButton></div><QueueOrderEditor showId={showId} items={studioState.queue} onReordered={refreshStudio} refreshOnReorder={false} /></div>
+      <StudioRecorderPanel momentRef={recordingMoments} showId={showId} title={snapshot.title} callerName={caller?.name} inputDeviceId={inputDeviceId || undefined} transcript={transcript} stopSignal={recordingStopSignal} showEnded={broadcastState === "SHOW_ENDED"} />
       <StudioOnAirTools visuals={visualAssets} activeVisualUrl={displayedSnapshot.caller?.visual?.url} onVisual={(id) => void showVisual(id)} autoplay={studioState.visualAutoplay ?? { enabled: false, intervalSeconds: 10 }} autoplayBusy={visualSettingsBusy} onAutoplay={(enabled, seconds) => void saveVisualAutoplay(enabled, seconds)}
         sounds={studioState.soundEffects} onSound={(effect) => void playSound(effect)} onStopSound={stopSound}
         onCue={playCue} onStopEffects={stopEffects} cueState={cueState} cueVolume={cueVolume} onCueVolume={setCueVolume}

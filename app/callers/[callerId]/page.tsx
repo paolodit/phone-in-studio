@@ -8,22 +8,27 @@ import { CallerImageFeedPicker } from "@/components/CallerImageFeedPicker";
 import { CallerImageGenerator } from "@/components/CallerImageGenerator";
 import { CallerReviewPanel } from "@/components/CallerReviewPanel";
 import { PrepareTopicVisualsButton } from "@/components/PrepareTopicVisualsButton";
+import { QuickQueueCallerButton } from "@/components/QuickQueueCallerButton";
 import { StudioNav } from "@/components/StudioNav";
 
-export default async function CallerDetailPage({ params }: { params: Promise<{ callerId: string }> }) {
+export default async function CallerDetailPage({ params, searchParams }: { params: Promise<{ callerId: string }>; searchParams: Promise<{ show?: string }> }) {
   await requireAdmin();
   const { callerId } = await params;
+  const { show } = await searchParams;
+  const scope = show ? `?show=${encodeURIComponent(show)}` : "";
   const caller = await prisma.caller.findUniqueOrThrow({ where: { id: callerId }, include: { assets: true, _count: { select: { queueItems: true } } } });
+  const target = show ? await prisma.show.findFirst({ where: { id: show, status: { in: ["DRAFT", "READY", "LIVE"] } }, select: { id: true, title: true, queueItems: { where: { callerId, status: { in: ["QUEUED", "CONNECTING", "LIVE"] } }, select: { id: true }, take: 1 } } }) : null;
   const visualAction = addSupportingVisualAction.bind(null, caller.id);
   const prepareVisuals = prepareTopicVisualsAction.bind(null, caller.id);
   const visuals = caller.assets.filter((asset) => asset.type === "SUPPORTING_VISUAL");
   const approved = caller.status === "APPROVED";
 
-  return <main className="shell"><StudioNav />
-    <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="eyebrow">Caller workshop</p><h1 className="title mt-1">{caller.firstName} {caller.surnameInitial}</h1><p className="mt-2 text-sm text-slate-400">Review the ready-made card first. Edit only what needs changing.</p></div><div className="flex flex-wrap gap-2"><Link href={`/callers/${caller.id}/test`} className="button-primary"><Headphones className="h-4 w-4" /> Test voice privately</Link><Link href="/callers" className="button-secondary">All callers</Link></div></div>
+  return <main className="shell"><StudioNav activeShowId={show} />
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="eyebrow">Caller workshop</p><h1 className="title mt-1">{caller.firstName} {caller.surnameInitial}</h1><p className="mt-2 text-sm text-slate-400">Review the ready-made card first. Edit only what needs changing.</p></div><div className="flex flex-wrap gap-2"><Link href={`/callers/${caller.id}/test${scope}`} className="button-primary"><Headphones className="h-4 w-4" /> Test voice privately</Link><Link href={`/callers${scope}`} className="button-secondary">All callers</Link></div></div>
 
     <div className="sticky top-3 z-40 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-600/70 bg-slate-950/95 p-3 shadow-2xl shadow-black/40 backdrop-blur">
       <div className="flex items-center gap-3">{approved ? <CheckCircle2 className="h-5 w-5 text-emerald-300" /> : <CircleAlert className="h-5 w-5 text-amber-300" />}<div><p className="text-sm font-bold text-white">{approved ? "Approved for shows" : "Draft — approval needed before queueing"}</p><p className="text-xs text-slate-400">{approved ? "This caller can be added to any show’s running order." : "Approve whenever the caller is usable; optional checks do not block approval."}</p></div></div>
+      {approved && target && <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-slate-300">{target.title}</span><QuickQueueCallerButton showId={target.id} showTitle={target.title} callerId={caller.id} initiallyQueued={!!target.queueItems.length} /></div>}
       {!approved && <form action={approveCallerAction.bind(null, caller.id)}><button className="button-primary">Approve for shows</button></form>}
     </div>
 

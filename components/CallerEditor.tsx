@@ -46,7 +46,7 @@ export function CallerEditor({ action, caller, submitLabel }: {
       </div>
       <button className="button-secondary" type="button" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> Edit caller</button>
     </div>
-    <div className="mt-5 border-t border-slate-700/70 pt-5"><p className="text-lg font-bold text-white">{caller.issueHeadline}</p><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">{caller.openingSummary}</p></div>
+    <div className="mt-5 border-t border-slate-700/70 pt-5"><p className="text-lg font-bold text-white">{caller.issueHeadline}</p><p className="mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">On-air summary · visible to viewers</p><p className="mt-1 max-w-3xl text-sm leading-6 text-slate-300">{caller.openingSummary}</p></div>
     {tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2 text-xs">{tags.map((tag) => <span key={tag} className="rounded-full bg-slate-800 px-3 py-1 text-slate-300">{tag}</span>)}</div>}
     <details className="mt-5 rounded-xl border border-slate-700/70 bg-slate-950/35 p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-300">Fine-tune notes</summary><dl className="mt-4 grid gap-4 text-sm md:grid-cols-2"><div><dt className="label">Desired outcome</dt><dd className="mt-1 text-slate-300">{string(character.centralWant, "Let the conversation develop naturally.")}</dd></div><div><dt className="label">Internal tension</dt><dd className="mt-1 text-slate-300">{string(character.comicContradiction, "No fixed tension.")}</dd></div><div><dt className="label">Speaking style</dt><dd className="mt-1 text-slate-300">{string(character.speechStyle, "Natural conversational speech.")}</dd></div><div><dt className="label">Withheld detail</dt><dd className="mt-1 text-slate-300">{string(story.hiddenTruth, "None — this caller can be open with the host.")}</dd></div></dl></details>
   </section>;
@@ -60,7 +60,7 @@ export function CallerEditor({ action, caller, submitLabel }: {
         <label><span className="label">Location</span><input className="field" name="location" defaultValue={caller?.location} required /></label>
         <label><span className="label">Occupation / identity</span><input className="field" name="occupation" defaultValue={caller?.occupation ?? ""} /></label>
         <label className="md:col-span-2 lg:col-span-4"><span className="label">What are they calling about?</span><input className="field" name="issueHeadline" defaultValue={caller?.issueHeadline} placeholder="A clear, listener-facing headline" required /></label>
-        <label className="md:col-span-2 lg:col-span-4"><span className="label">Producer briefing</span><textarea className="field min-h-24" name="openingSummary" defaultValue={caller?.openingSummary} placeholder="Two or three sentences are plenty: what happened, and why are they calling now?" required /></label>
+        <label className="md:col-span-2 lg:col-span-4"><span className="label">On-air summary · visible to viewers</span><textarea className="field min-h-24" name="openingSummary" defaultValue={caller?.openingSummary} placeholder="What should viewers know about this call?" required /><span className="mt-1 block text-xs text-slate-400">The audience sees this during the call. Keep twists and host prompts in the private caller notes.</span></label>
       </div>
     </section>
 

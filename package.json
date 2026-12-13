@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "node scripts/local-dev-database.mjs dev",
     "dev:next": "next dev",
     "build": "next build",

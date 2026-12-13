@@ -1,11 +1,15 @@
 import { callerSnapshotSchema } from "@/lib/schemas";
 import type { VisualPlaylist } from "@/lib/visual-autoplay";
+import type { ShowIdentity } from "@/lib/show-identity";
+import type { VerdictChoice } from "@/lib/verdict";
 
 export type BroadcastSnapshot = {
   showId: string;
   title: string;
+  identity?: ShowIdentity;
   broadcastState: string;
   updatedAt: string;
+  verdict?: VerdictChoice;
   visualPlaylist?: VisualPlaylist;
   caller: null | {
     name: string;

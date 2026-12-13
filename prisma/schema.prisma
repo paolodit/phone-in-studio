@@ -197,6 +197,7 @@ model Show {
   broadcastPublic    Boolean        @default(false)
   currentQueueItemId String?
   currentVisualAssetId String?
+  currentVerdict      Json?
   broadcastState     BroadcastState @default(SHOW_IDLE)
   hostMode           HostMode       @default(HUMAN)
   hostProfileId      String?

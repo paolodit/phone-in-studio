@@ -116,7 +116,7 @@ The format is intentionally flexible. It can support advice, audience stories, s
 - Node.js 20 or newer; Node 22 is recommended.
 - npm.
 - Chrome or Edge for microphone and WebRTC testing.
-- An OpenAI API key for caller generation, AI images and OpenAI voice routes; GPT-Live requires model access on that API project.
+- No API key for the pack previews. For two-way conversation, configure a [voice route](#voice-routes). An OpenAI API key enables caller generation, AI images and OpenAI voice routes; GPT-Live requires model access on that API project.
 
 ### First run on Windows
 
@@ -124,21 +124,15 @@ The format is intentionally flexible. It can support advice, audience stories, s
 git clone https://github.com/paolodit/phone-in-studio.git
 cd phone-in-studio
 npm install
-Copy-Item .env.example .env.local
-npm run db:generate
-npm run db:local:init
+npm run setup
 npm run dev
 ```
 
-Edit `.env.local` before starting and replace at least:
+Open [localhost:3000](http://localhost:3000). For a fresh local install, `npm run setup` creates `.env.local` with a private password and signing secret, generates the database client and applies migrations. Copy the **value of `ADMIN_PASSWORD`** from that file into the sign-in form. Keep the file private. Setup won’t replace existing settings or reset your shows.
 
-```dotenv
-ADMIN_PASSWORD=choose-a-local-admin-password
-AUTH_SECRET=choose-a-long-random-secret
-OPENAI_API_KEY=your-server-side-openai-key
-```
+**Try a call before you configure anything else.** Keep **I’ll Take the Mic** selected, choose **Explore the packs → The 2am Line → Hear the opening**. Kit’s been leaving messages at a shuttered seaside arcade. Tonight it rang back. Pick a question to hear her reply, or try the other one. These are bundled samples, not a live call.
 
-Open [http://localhost:3000](http://localhost:3000) and sign in with `ADMIN_PASSWORD`.
+Ready to improvise? Set `OPENAI_API_KEY` in `.env.local` for the default voice, or configure another provider, then restart `npm run dev`. Test privately with headphones before going on air.
 
 > [!CAUTION]
 > `npm run db:local:init` applies migrations without seeding or resetting user data. A fresh installation opens channel creation after login. The old demonstration callers remain available as an optional `npm run db:demo` import; `npm run db:seed` is a separate, destructive development-fixture reset, not a normal installation/start step.
@@ -205,12 +199,18 @@ Restart `npm run dev` after changing environment variables.
 On a fresh installation, login opens **Create your first channel**. **Shows → New channel** and the sidebar’s plus button open the same flow for subsequent channels. A channel remains the existing Show workspace internally—there is no separate scheduling or broadcast engine.
 
 1. **Give Me the Keys** keeps the existing blank-show setup and the “Make tonight’s show” planner.
-2. **I’ll Take the Mic** is selected by default. Its menu contains **Am I the A\*\*hole?**, **Who Booked These Guests?** and **Bad Joke Hotline**, each designed for six independent curated guests.
-3. **Auto-run the Show** has one preset for an AI presenter and five independent guests. Creation opts into AI Host but does not arm auto-run or start voice billing.
+2. **I’ll Take the Mic** is selected by default. Choose **Am I the A\*\*hole?**, **Who Booked These Guests?**, **Bad Joke Hotline** or **The 2am Line**, or tap **Surprise me**. Each has six guests with distinct voices, stories and host prompts. Preview the artwork, play a sample or meet the whole cast. **Create & open Studio** takes you to the desk, off air.
+3. **Auto-run the Show** is coming soon. This preset is separate from the optional AI Host module available in settings.
 
-**Editorial status:** the final human casts, and the auto-run theme/presenter/cast, are awaiting confirmation. The cards are visible but cannot be created until their definitions are complete. No unrelated demo characters are silently substituted. The custom route works now. See [starter-pack authoring](docs/STARTER-PACKS.md) to finish or extend the catalogue.
+Browse all 24 characters in [the casts and starter-pack authoring guide](docs/STARTER-PACKS.md).
 
 Published packs are copied into ordinary, editable shows, callers, assets and (for auto-run) presenter profiles. Future template changes do not overwrite those copies. Music defaults on at a quiet level and starts with Start/Answer or an explicit auto-run start—not on page load. Studio’s Music tab retains track choice, volume, repeat and Stop, with an on/off preference saved per channel in this browser. Image autoplay defaults on for every caller and stays adjustable in Visuals. Pack creation prepares credited images from the existing Pexels/Pixabay integration, or uses explicitly curated existing images; missing stock credentials/results keep the portrait and produce a visible warning.
+
+### Give your channel a look
+
+Open a channel and expand **Channel artwork**. Generate an instant typographic graphic from its name, choose colours and fonts, edit its show label and tagline, or upload your own PNG, JPEG or WebP. **Save artwork** applies it to the channel card, sidebar, Studio and broadcast. The full broadcast displays the graphic between calls; a compact mark stays in the header during calls and in overlay output. This generator is local and free, not an AI-image API call.
+
+Uploads must be under 5 MB and 20 megapixels and suitable for public broadcast. The server strips metadata and stores optimised WebP files in the ignored `data/show-artwork/` directory. Back it up alongside your database; container deployments need persistent storage for it. Replaced files are retained rather than automatically deleted. [Artwork, storage and portrait credits](docs/STARTER-PACKS.md#channel-artwork).
 
 ### Deleting a channel
 
@@ -262,15 +262,19 @@ Open **Shows**, choose **New channel → Give Me the Keys**, then configure:
 
 Each show owns its own Studio, running order, options and output.
 
+In Studio, **Add callers → Discover guests** lets you search the packs or shuffle through stories. Only a guest you add is copied into your library. **My callers** brings back the people you’ve saved. Either way, adding a guest puts them at the end of this show’s running order without disturbing the current call.
+
+In the verdict pack, **Give your verdict** appears during a live call: keep the decision private or deliberately put the verdict card on the broadcast. If you’re recording locally, that decision also marks the moment.
+
 ### 4. Go live
 
-1. Open the show in **Studio** and start the show.
-2. Bring in the first caller; the programme display changes to **Coming up next**.
-3. Answer when the host is ready and connect the selected AI voice route.
+1. Check the first guest’s private preview and starter question in **Studio**, then **Start show**.
+2. Choose **Bring in** followed by the guest’s name. Their headline appears on the programme display; your mic stays off.
+3. Choose **Answer** when you’re ready to connect the selected voice route. Without a configured local provider, **Play test line on air** plays one browser-spoken line instead. Unlike the private pack preview, this changes the broadcast.
 4. The caller opens naturally, then responds after each host turn.
 5. Interrupt, mute, hold, resume, show prepared media or trigger optional sounds as needed.
 6. End the call; the hang-up tone plays and the next caller is prepared automatically.
-7. Reactivate completed callers or requeue the full running order when needed.
+7. **End show** takes the show off air after confirmation. Unanswered guests stay queued so you can pick up later. Stop your external streaming software separately.
 
 There is no redundant second step to fetch the next caller after ending a call. The next caller is prepared automatically, while the host controls the exact moment they go on air.
 
@@ -468,6 +472,7 @@ For an internet-facing deployment, still add TLS, managed secrets, database back
 | --- | --- |
 | `npm run dev` | Start the local database if required and run Next.js development mode. |
 | `npm run db:generate` | Regenerate the Prisma client. |
+| `npm run setup` | First local install: generate login settings if absent, generate the client and apply migrations. |
 | `npm run db:local:init` | Apply migrations without resetting or seeding channels. |
 | `npm run db:local:migrate` | Apply local schema updates without resetting shows or callers. |
 | `npm run verify:channels` | Verify pack creation and deletion in a separate, automatically removed local test schema; no provider calls. |
@@ -492,7 +497,7 @@ npm run db:local:stop
 npm run dev
 ```
 
-For a new checkout, run `npm run db:local:init` once first.
+For a new checkout, run `npm run setup` once first.
 </details>
 
 <details>

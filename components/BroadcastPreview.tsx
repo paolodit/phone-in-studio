@@ -7,13 +7,14 @@ import type { BroadcastSnapshot } from "@/lib/public-show";
 
 const canvases = { wide: { label: "Twitch / OBS · 16:9", ratio: "16 / 9", width: 1000, layout: "twitch" }, portrait: { label: "TikTok · 9:16", ratio: "9 / 16", width: 360, layout: "tiktok" }, square: { label: "Square · 1:1", ratio: "1 / 1", width: 600, layout: "web" }, short: { label: "Small pane · 640 × 240", ratio: "8 / 3", width: 640, layout: "web" } } as const;
 
-export function BroadcastPreview({ initialSnapshot, broadcastUrl }: { initialSnapshot: BroadcastSnapshot; broadcastUrl: string }) {
+export function BroadcastPreview({ initialSnapshot, broadcastUrl, verdictAvailable = false }: { initialSnapshot: BroadcastSnapshot; broadcastUrl: string; verdictAvailable?: boolean }) {
   const [canvas, setCanvas] = useState<keyof typeof canvases>("wide");
   const [state, setState] = useState("CALLER_LIVE");
   const [mode, setMode] = useState<"full" | "overlay">("full");
   const [showVisual, setShowVisual] = useState(true);
   const [showPortrait, setShowPortrait] = useState(true);
   const [testMeter, setTestMeter] = useState(false);
+  const [verdict, setVerdict] = useState(false);
   const [bands, setBands] = useState(silentBands);
   const [message, setMessage] = useState("");
   const selected = canvases[canvas];
@@ -23,7 +24,7 @@ export function BroadcastPreview({ initialSnapshot, broadcastUrl }: { initialSna
     const interval = setInterval(() => setBands(silentBands.map((_, index) => .15 + .65 * Math.abs(Math.sin(performance.now() / 230 + index * .8)))), 50);
     return () => clearInterval(interval);
   }, [testMeter]);
-  const snapshot: BroadcastSnapshot = { ...initialSnapshot, broadcastState: state, caller: { ...caller, visual: showVisual ? caller.visual : undefined, portraitUrl: showPortrait ? caller.portraitUrl : undefined } };
+  const snapshot: BroadcastSnapshot = { ...initialSnapshot, broadcastState: state, verdict: verdictAvailable && verdict && state === "CALLER_LIVE" ? "clear" : undefined, caller: { ...caller, visual: showVisual ? caller.visual : undefined, portraitUrl: showPortrait ? caller.portraitUrl : undefined } };
   const copy = async () => {
     try { const url = new URL(broadcastUrl, window.location.origin); url.searchParams.set("layout", selected.layout); url.searchParams.set("mode", mode); await navigator.clipboard.writeText(url.toString()); setMessage("Live output URL copied. Keep this link private."); }
     catch { setMessage("Clipboard unavailable. Open the live output from the show page and copy its address."); }
@@ -37,6 +38,7 @@ export function BroadcastPreview({ initialSnapshot, broadcastUrl }: { initialSna
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showVisual} disabled={!caller.visual} onChange={(event) => setShowVisual(event.target.checked)} />Topic image</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showPortrait} onChange={(event) => setShowPortrait(event.target.checked)} />Caller portrait</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={testMeter} onChange={(event) => setTestMeter(event.target.checked)} />Simulate EQ (no sound)</label>
+      {verdictAvailable && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={verdict} disabled={state !== "CALLER_LIVE"} onChange={(event) => setVerdict(event.target.checked)} />Preview a verdict card</label>}
       <button type="button" className="button-secondary w-full" onClick={() => void copy()}>Copy live output URL</button>
       {message && <p role="status" className="text-xs text-cyan-200">{message}</p>}
     </section>
