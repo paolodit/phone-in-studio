@@ -12,14 +12,14 @@ describe("starter pack catalogue", () => {
   it("keeps the requested entry order and human-hosted default", () => {
     expect(channelCreationModes.map((mode) => mode.name)).toEqual(["Give Me the Keys", "I’ll Take the Mic", "Auto-run the Show"]);
     expect(defaultChannelCreationMode).toBe("human");
-    expect(starterPacks.filter((pack) => pack.mode === "human").map((pack) => pack.name)).toEqual(["Am I the A**hole?", "Who Booked These Guests?", "Bad Joke Hotline"]);
+    expect(starterPacks.filter((pack) => pack.mode === "human").map((pack) => pack.name)).toEqual(["Am I the A**hole?", "Who Booked These Guests?", "Bad Joke Hotline", "The 2am Line"]);
     expect(starterPacks.filter((pack) => pack.mode === "auto")).toHaveLength(1);
   });
-  it("ships eighteen complete, distinct human guests and keeps the auto theme pending", () => {
+  it("ships 24 complete, distinct human guests and keeps the auto theme pending", () => {
     const human = starterPacks.filter((pack) => pack.mode === "human");
     expect(human.every((pack) => pack.editorialStatus === "ready")).toBe(true);
     const guests = human.flatMap((pack) => pack.cast);
-    expect(guests).toHaveLength(18); expect(new Set(guests.map((guest) => guest.id)).size).toBe(18);
+    expect(guests).toHaveLength(24); expect(new Set(guests.map((guest) => guest.id)).size).toBe(24);
     for (const guest of guests) {
       expect(callerFormSchema.safeParse(guest.caller).success, guest.id).toBe(true);
       expect(guest.caller.hiddenTruth!.length).toBeGreaterThan(80);
@@ -45,7 +45,7 @@ describe("starter pack catalogue", () => {
   it("publishes only menu metadata, not private character material", () => {
     expect(starterPackMenu.every((item) => !Object.hasOwn(item, "cast") && !Object.hasOwn(item, "instructions"))).toBe(true);
     expect(starterPackMenu[0].guests).toHaveLength(6);
-    for (const guest of starterPacks[0].cast) expect(JSON.stringify(starterPackMenu)).not.toContain(guest.caller.hiddenTruth);
+    for (const guest of starterPacks.flatMap(pack => pack.cast)) expect(JSON.stringify(starterPackMenu)).not.toContain(guest.caller.hiddenTruth);
   });
   it("bundles a distinct playable opening and accessible transcript for every released pack", () => {
     const available = starterPackMenu.filter((pack) => !pack.unavailableReason);
@@ -54,10 +54,17 @@ describe("starter pack catalogue", () => {
       const opening = pack.opening!;
       expect(opening.speaker).toBe(pack.guests[0].name);
       expect(opening.transcript.length).toBeGreaterThan(40);
-      expect(opening.src).toMatch(/^\/audio\/openings\/[a-z]+\.mp3$/);
-      const bytes = readFileSync(join(process.cwd(), "public", opening.src));
-      expect(bytes.byteLength).toBeGreaterThan(8_000);
-      expect(bytes.toString("ascii", 0, 3)).toBe("ID3");
+      expect(opening.guestId).toBe(pack.guests[0].id);
+      expect(new Set(opening.choices.map(choice => choice.ask)).size).toBe(2);
+      expect(opening.choices.every(choice => choice.reply.length > 30)).toBe(true);
+      const clips = [opening.src, ...opening.choices.map(choice => choice.src)];
+      expect(new Set(clips).size).toBe(3);
+      for (const src of clips) {
+        expect(src).toMatch(/^\/audio\/openings\/[a-z]+\.mp3$/);
+        const bytes = readFileSync(join(process.cwd(), "public", src));
+        expect(bytes.byteLength).toBeGreaterThan(8_000);
+        expect(bytes.toString("ascii", 0, 3)).toBe("ID3");
+      }
     }
     expect(starterPackMenu.find((pack) => pack.mode === "auto")?.opening).toBeUndefined();
   });

@@ -77,7 +77,10 @@ export default async function ShowDetailPage({ params, searchParams }: { params:
     </div>
 
     <nav className="mt-5 flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-slate-900/50 p-2" aria-label="Show workspace"><Link href={`/studio?show=${show.id}`} className="button-secondary"><Mic2 className="h-4 w-4" /> Studio</Link><Link href={`/shows/${show.id}#running-order`} className="button-primary"><ListOrdered className="h-4 w-4" /> Running order</Link><Link href={`/shows/${show.id}?section=options#show-options`} className="button-secondary"><Settings2 className="h-4 w-4" /> Options</Link></nav>
-    {typeof pack.name === "string" && <div className="mt-5 rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-4 text-sm leading-6 text-slate-300"><p>Started from <strong>{pack.name}</strong>. This is your editable copy; template updates will not change it. The pack starts with music and image autoplay on; adjust both in Studio.</p>{Number(pack.missingVisuals) > 0 && <p className="mt-2 text-amber-200">At creation, stock images could not be prepared for {Number(pack.missingVisuals)} guests. Their portraits remain available. If needed, configure Pexels or Pixabay and add images using the existing caller media tools.</p>}</div>}
+    {typeof pack.name === "string" && <p className="mt-4 text-sm leading-5 text-slate-300">
+      Your editable copy of <strong>{pack.name}</strong>. {Number(pack.missingVisuals) > 0 && <>Guests without stock images use their portraits. </>}
+      Change music and image autoplay in Studio.
+    </p>}
     <div id="channel-artwork" className="scroll-mt-6"><ChannelIdentityEditor showId={show.id} title={show.title} initialIdentity={readShowIdentity(show.brandingConfig, show.title)} initiallyOpen={section === "options"} /></div>
 
     <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_340px]">

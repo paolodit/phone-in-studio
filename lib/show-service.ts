@@ -89,7 +89,7 @@ export async function applyShowControl(showId: string, action: StudioControlActi
     const current = show.currentQueueItemId
       ? await tx.queueItem.findUnique({ where: { id: show.currentQueueItemId } })
       : null;
-    const next = action === "CUE_NEXT"
+    const next = action === "CUE_NEXT" || (action === "START_SHOW" && show.status === "ENDED")
       ? await tx.queueItem.findFirst({
           where: { showId, status: "QUEUED", isReserve: false },
           orderBy: { position: "asc" },
@@ -126,6 +126,11 @@ export async function applyShowControl(showId: string, action: StudioControlActi
     if (action === "SKIP_CALLER" && current) {
       await tx.queueItem.update({ where: { id: current.id }, data: { status: "SKIPPED", endedAt: now } });
     }
+    if (action === "END_SHOW" && current && ["LIVE", "CONNECTING"].includes(current.status)) {
+      await tx.queueItem.update({ where: { id: current.id }, data: current.status === "LIVE"
+        ? { status: "COMPLETED", endedAt: now } : { status: "QUEUED", startedAt: null, endedAt: null } });
+    }
+    if (["SKIP_CALLER", "EMERGENCY_STOP", "END_SHOW"].includes(action)) currentQueueItemId = null;
     if (action === "EMERGENCY_STOP" && current && ["CONNECTING", "LIVE"].includes(current.status)) {
       await tx.queueItem.update({ where: { id: current.id }, data: { status: "FAILED", endedAt: now } });
     }
@@ -139,7 +144,7 @@ export async function applyShowControl(showId: string, action: StudioControlActi
         ...(action === "HOLD_CALLER" ? { currentVisualAssetId: heldVisualId } : {}),
         ...(action === "RESUME_CALLER" && autoplay.enabled ? { brandingConfig: { ...(show.brandingConfig as Prisma.JsonObject), visualAutoplay: { ...autoplay, startedAt: Date.now() } } } : {}),
         ...(["CUE_NEXT", "END_CALL", "CALLER_HANGS_UP", "SKIP_CALLER", "EMERGENCY_STOP", "END_SHOW"].includes(action) ? { currentVisualAssetId: null, currentVerdict: Prisma.DbNull } : {}),
-        ...(action === "START_SHOW" ? { startedAt: now } : {}),
+        ...(action === "START_SHOW" ? { startedAt: now, endedAt: null } : {}),
         ...(action === "END_SHOW" ? { endedAt: now } : {}),
       },
     });
@@ -180,17 +185,20 @@ export async function reorderShowQueue(showId: string, queueItemIds: string[]) {
   publishShowUpdate(showId, await getBroadcastSnapshot(showId));
 }
 
-export async function queueApprovedCaller(showId: string, callerId: string) {
+export async function queueApprovedCaller(showId: string, source: string | ((tx: Prisma.TransactionClient) => Promise<string>)) {
   // Queue position is unique per show. Retry a collision so two producers can
   // safely append at nearly the same time.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const queueItem = await prisma.$transaction(async (tx) => {
-        const [show, caller, last] = await Promise.all([
+        const [show, last] = await Promise.all([
           tx.show.findUniqueOrThrow({ where: { id: showId }, select: { id: true } }),
-          tx.caller.findUniqueOrThrow({ where: { id: callerId }, include: { assets: true } }),
           tx.queueItem.findFirst({ where: { showId }, orderBy: { position: "desc" }, select: { position: true } }),
         ]);
+        // Materialise a guest only on explicit booking. A position collision
+        // rolls back their library copy as well as the queue entry.
+        const callerId = typeof source === "string" ? source : await source(tx);
+        const caller = await tx.caller.findUniqueOrThrow({ where: { id: callerId }, include: { assets: true } });
         if (caller.status !== "APPROVED") throw new Error("Only manually approved callers may enter the live queue.");
 
         const existing = await tx.queueItem.findFirst({

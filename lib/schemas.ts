@@ -144,9 +144,10 @@ export const queueReorderSchema = z.object({
   queueItemIds: z.array(z.string().min(1)).min(1).max(200).refine((ids) => new Set(ids).size === ids.length, "Caller IDs must be unique."),
 });
 
-export const queueCallerSchema = z.object({
-  callerId: z.string().min(1),
-});
+export const queueCallerSchema = z.union([
+  z.object({ callerId: z.string().min(1) }).strict(),
+  z.object({ packId: z.string().min(1).max(100), guestId: z.string().min(1).max(100) }).strict(),
+]);
 
 export const queueReactivateSchema = z.object({
   queueItemId: z.string().min(1),

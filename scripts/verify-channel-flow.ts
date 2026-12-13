@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { prisma } from "../lib/prisma";
-import { createChannel } from "../lib/channel-creation";
+import { createChannel, prepareGuestBooking } from "../lib/channel-creation";
 import { deleteChannel } from "../lib/channel-deletion";
 import { starterPacks, type StarterPack } from "../lib/starter-packs";
 import { readyTestPack } from "../tests/fixtures/starter-pack";
@@ -109,6 +109,38 @@ try {
   assert.equal(snapshot.visualPlaylist?.visuals[0].creditText, "Test fixture");
   assert.ok(!JSON.stringify(snapshot).includes("hiddenTruth"));
   await applyShowControl(human.id, "END_SHOW");
+  assert.equal((await getBroadcastSnapshot(human.id)).caller, null);
+  assert.equal(await prisma.queueItem.count({ where: { showId: human.id, status: "LIVE" } }), 0);
+
+  // Add a new pack guest to a completely unrelated channel. No stock, voice or real show data.
+  const lateNight = starterPacks.find(pack => pack.id === "verify-real-the-2am-line")!;
+  const extra = await createChannel({ mode: "custom", title: "Guest discovery check" });
+  const count = await prisma.caller.count();
+  await assert.rejects(() => prepareGuestBooking(extra.id, "auto-run", "fake"), /not available/);
+  const booking = await prepareGuestBooking(extra.id, lateNight.id, lateNight.cast[0].id);
+  assert.equal(await prisma.caller.count(), count);
+  const booked = await queueApprovedCaller(extra.id, booking);
+  assert.equal((await queueApprovedCaller(extra.id, booking)).id, booked.id);
+  assert.equal(await prisma.caller.count(), count + 1);
+  assert.equal((await getStudioState(extra.id)).nextGuest?.itemId, booked.id);
+  assert.equal((await getBroadcastSnapshot(extra.id)).caller, null);
+  await applyShowControl(extra.id, "START_SHOW");
+  await applyShowControl(extra.id, "CUE_NEXT");
+  await applyShowControl(extra.id, "ANSWER_CALL");
+  await applyShowControl(extra.id, "MOCK_CONNECT");
+  const onAir = await getBroadcastSnapshot(extra.id);
+  const nextBooking = await prepareGuestBooking(extra.id, lateNight.id, lateNight.cast[1].id);
+  const added = await queueApprovedCaller(extra.id, nextBooking);
+  assert.equal(added.position, 2);
+  assert.deepEqual((await getBroadcastSnapshot(extra.id)).caller, onAir.caller);
+  await applyShowControl(extra.id, "END_SHOW");
+  assert.equal((await getStudioState(extra.id)).nextGuest?.itemId, added.id);
+  await applyShowControl(extra.id, "START_SHOW");
+  await applyShowControl(extra.id, "CUE_NEXT");
+  await applyShowControl(extra.id, "END_SHOW");
+  assert.equal((await getStudioState(extra.id)).nextGuest?.itemId, added.id);
+  await deleteChannel(extra.id, extra.title);
+  console.log("Verified idempotent guest booking, private first look, live append, clean wrap and restart with a waiting guest.");
 
   const batch = await prisma.callerGenerationBatch.create({ data: { showId: human.id, title: "Retained test batch", seed: "test", targetCount: 10 } });
   const plan = await prisma.showPlan.create({ data: { brief: "Saved test plan", durationMinutes: 20, content: {}, acceptedShowId: human.id } });
@@ -126,5 +158,5 @@ try {
   await deleteChannel(auto.id, auto.title);
   assert.ok(await prisma.hostProfile.findUnique({ where: { id: auto.hostProfileId! } }));
   assert.equal(await prisma.showModuleSetting.count({ where: { showId: auto.id } }), 0);
-  console.log("Verified all three real curated casts, editable/copied channel identities and public artwork snapshots, isolated first/last channel, 6/5 guest packs, independent copies, media defaults/credits, off-air auto-host setup, live deletion protection, cascades and retained library data. No voice or stock API calls.");
+  console.log("Verified every curated cast, editable/copied channel identities and public artwork snapshots, isolated first/last channel, 6/5 guest packs, independent copies, media defaults/credits, off-air auto-host setup, live deletion protection, cascades and retained library data. No voice or stock API calls.");
 } finally { await prisma.$disconnect(); }

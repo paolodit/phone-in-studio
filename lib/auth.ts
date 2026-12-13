@@ -61,6 +61,8 @@ export async function clearAdminSession() {
 export function validAdminPassword(password: string) {
   if (hostedMode()) return false;
   const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) throw new Error("ADMIN_PASSWORD is required.");
-  return password.length === expected.length && timingSafeEqual(Buffer.from(password), Buffer.from(expected));
+  if (!expected || !secret()) return false;
+  const entered = Buffer.from(password);
+  const configured = Buffer.from(expected);
+  return entered.length === configured.length && timingSafeEqual(entered, configured);
 }

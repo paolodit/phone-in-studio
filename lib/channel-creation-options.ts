@@ -6,5 +6,13 @@ export const channelCreationModes = [
 ] as const;
 export type ChannelCreationMode = typeof channelCreationModes[number]["id"];
 export const defaultChannelCreationMode: ChannelCreationMode = "human";
-export type PackOpening = { speaker: string; transcript: string; src: string };
-export type StarterPackMenuItem = { id: string; mode: "human" | "auto"; name: string; description: string; expectedGuests: number; unavailableReason: string | null; opening?: PackOpening; identity: import("@/lib/show-identity").ShowIdentity; guests: { name: string; personality: string; headline: string }[] };
+export type PackOpening = {
+  guestId: string; speaker: string; transcript: string; src: string;
+  choices: { ask: string; reply: string; src: string }[];
+};
+export type GuestPreview = { id: string; name: string; personality: string; headline: string; portrait: string };
+export type StarterPackMenuItem = {
+  id: string; mode: "human" | "auto"; name: string; description: string; expectedGuests: number;
+  unavailableReason: string | null; opening?: PackOpening;
+  identity: import("@/lib/show-identity").ShowIdentity; guests: GuestPreview[];
+};

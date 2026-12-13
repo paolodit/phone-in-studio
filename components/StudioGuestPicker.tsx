@@ -22,7 +22,7 @@ export function StudioGuestPicker({ showId, title, live, queuedCallerIds, onAdde
   const picker = useContext(Picker);
   if (!picker?.open) return null;
   return <ChannelDialog open title={`Add callers to ${title}`} onClose={() => picker.setOpen(false)}>
-    <p className="my-3 text-sm text-slate-300">Guests join the end of this channel’s queue. Your mic and recording stay right here.</p>
+    <p className="my-3 text-sm text-slate-300">Guests join the end of the queue. Your mic and recording stay right here.</p>
     <LiveQueueAdder showId={showId} initialCallers={[]} showIsLive={live} queuedCallerIds={queuedCallerIds} onAdded={onAdded} />
     <button type="button" className="button-primary mt-4" onClick={() => picker.setOpen(false)}>Back to Studio</button>
   </ChannelDialog>;

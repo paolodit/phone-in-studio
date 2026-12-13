@@ -20,6 +20,7 @@ export async function createShowAction(_: { error?: string }, formData: FormData
     show = await createChannel({ title: String(formData.get("title") ?? ""), mode: String(formData.get("mode") ?? "custom"), packId: String(formData.get("packId") ?? "") });
   } catch (error) { return { error: error instanceof Error && !(error instanceof Prisma.PrismaClientKnownRequestError) ? error.message : "Your channel could not be created. Please try again." }; }
   revalidatePath("/", "layout");
+  if (formData.get("mode") === "human") redirect(`/studio?show=${show.id}`);
   redirect(`/shows/${show.id}`);
 }
 

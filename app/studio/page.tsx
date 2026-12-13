@@ -10,6 +10,8 @@ import { readShowFormatConfig } from "@/lib/show-format";
 import { ChannelArtwork } from "@/components/ChannelArtwork";
 import { readShowIdentity } from "@/lib/show-identity";
 import { StudioGuestButton, StudioGuestScope } from "@/components/StudioGuestPicker";
+import { missingVoiceSettings } from "@/lib/voice-setup";
+import { hostedMode } from "@/lib/hosted-platform";
 
 export default async function StudioPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requireAdmin();
@@ -31,6 +33,6 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 items-center gap-4"><Link href={`/shows/${showId}?section=options#channel-artwork`} target="_blank" rel="noopener" title="Edit channel artwork in a new tab"><ChannelArtwork title={show.title} identity={readShowIdentity(show.brandingConfig, show.title)} compact className="h-16 w-16 shrink-0 rounded-xl" /></Link><div><p className="eyebrow">Host Studio · {formatConfig.formatLabel}</p><h1 className="title mt-1">{show.title}</h1></div></div>
       <div className="flex flex-wrap gap-2"><Link className="button-secondary" href={`/shows/${showId}`} target="_blank" rel="noopener">Prepare show ↗</Link><StudioGuestButton className="button-secondary">+ Add callers</StudioGuestButton><Link className="button-secondary" href={`/broadcast/${showId}?token=${show.broadcastToken}&mode=full`} target="_blank" rel="noopener">Preview broadcast</Link></div>
-    </div><StudioClient showId={showId} initialSnapshot={snapshot} initialStudioState={studioState} initialVoiceProvider={formatConfig.voiceProvider} />
+    </div><StudioClient showId={showId} initialSnapshot={snapshot} initialStudioState={studioState} initialVoiceProvider={formatConfig.voiceProvider} missingSettings={hostedMode() ? null : missingVoiceSettings(process.env)} />
   </StudioGuestScope></main>;
 }

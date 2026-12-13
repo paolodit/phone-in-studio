@@ -3,7 +3,7 @@ import type { ShowFormatId, VoiceProviderId } from "@/lib/show-format";
 import type { StarterPackMenuItem, PackOpening } from "@/lib/channel-creation-options";
 import openings from "@/lib/pack-openings.json";
 import type { ShowIdentity } from "@/lib/show-identity";
-import { verdictCast, revelationsCast, jokeCast } from "@/lib/starter-casts";
+import { verdictCast, revelationsCast, jokeCast, nightCast } from "@/lib/starter-casts";
 
 export type PackImage = { url: string; label: string; creditText?: string; creditUrl?: string };
 export type StarterGuest = {
@@ -49,7 +49,7 @@ export const independentGuestInstructions = "Every guest is independent. Do not 
 export const starterPacks: readonly StarterPack[] = [
   {
     id: "am-i-the-asshole", version: 1, mode: "human", name: "Am I the A**hole?",
-    description: "Personal disputes, uncomfortable details and your verdict. Question each caller before deciding who was in the wrong.",
+    description: "Hear the dispute, dig for the missing detail and give your verdict.",
     instructions: "Callers explain a specific personal dispute from their own perspective. Let the human host ask questions, uncover relevant details and deliver a verdict. Do not deliver the host’s verdict for them. React naturally to a fair challenge; do not force every story towards the same answer.",
     formatId: "advice", expectedGuests: 6, editorialStatus: "ready", cast: verdictCast, opening: openings["am-i-the-asshole"],
     identity: { palette: "paper", font: "editorial", motif: "verdict", label: "YOUR CALL. YOUR VERDICT.", tagline: "Two sides. One host. No easy answers.", artworkUrl: null },
@@ -57,7 +57,7 @@ export const starterPacks: readonly StarterPack[] = [
   },
   {
     id: "who-booked-these-guests", version: 1, mode: "human", name: "Who Booked These Guests?",
-    description: "Outrageous personal stories and unexpected revelations, with the energy of a Jerry Springer-style phone-in.",
+    description: "Pull on one loose thread and watch a perfectly good alibi unravel.",
     instructions: "Bring a heightened, fictional personal story with specific stakes and surprising revelations. Give the host room to question, challenge and react. Reveal details through conversation, not an opening monologue. No shared cast relationships or staged confrontations between guests. Keep the drama in the story, not abuse of real people.",
     formatId: "entertainment", expectedGuests: 6, editorialStatus: "ready", cast: revelationsCast, opening: openings["who-booked-these-guests"],
     identity: { palette: "electric", font: "poster", motif: "burst", label: "EXPECT THE UNEXPECTED", tagline: "The line is open. The stories are something else.", artworkUrl: null },
@@ -65,11 +65,19 @@ export const starterPacks: readonly StarterPack[] = [
   },
   {
     id: "bad-joke-hotline", version: 1, mode: "human", name: "Bad Joke Hotline",
-    description: "Six comedy personalities, questionable delivery and jokes that may need explaining. You decide when to move on.",
+    description: "Six hopeful comics. Give them a laugh, a groan or the hang-up tone.",
     instructions: "Bring the caller’s own prepared jokes and distinctive comedy style. Tell one joke at a time and let the host respond. Questionable delivery is part of the caller’s personality, not a reason to ignore interruptions. Stay in a responsive phone conversation; do not turn the call into a stand-up monologue.",
     formatId: "entertainment", expectedGuests: 6, editorialStatus: "ready", cast: jokeCast, opening: openings["bad-joke-hotline"],
     identity: { palette: "butter", font: "mono", motif: "waves", label: "GROAN-UPS WELCOME", tagline: "Six comic voices. Absolutely no laugh guarantee.", artworkUrl: null },
     imagery: { query: "comedy microphone stage", imagesPerGuest: 3 }, defaults: defaults("lobby-time"),
+  },
+  {
+    id: "the-2am-line", version: 1, mode: "human", name: "The 2am Line",
+    description: "Keep the night shift company with six curious stories that can’t wait till morning.",
+    instructions: "It is the small hours. Confide in one person, not a crowd. Offer a concrete puzzle or decision and let the host follow a hunch. Answer their actual questions, using ordinary details and humour. Let silences breathe. Never manufacture a paranormal explanation or force a twist; end with one small next step if it feels earned.",
+    formatId: "stories", expectedGuests: 6, editorialStatus: "ready", cast: nightCast, opening: openings["the-2am-line"],
+    identity: { palette: "ocean", font: "editorial", motif: "rings", label: "THE NIGHT SHIFT", tagline: "Still up? Tell me everything.", artworkUrl: null },
+    imagery: { query: "seaside town street lights after dark", imagesPerGuest: 3 }, defaults: defaults("late-night-radio"),
   },
   {
     id: "auto-run", version: 1, mode: "auto", name: "Auto-run starter show",
@@ -95,5 +103,8 @@ export const starterPackMenu: StarterPackMenuItem[] = starterPacks.map((pack) =>
   id: pack.id, mode: pack.mode, name: pack.name, description: pack.description,
   expectedGuests: pack.expectedGuests, unavailableReason: starterPackIssue(pack),
   ...(pack.opening ? { opening: pack.opening } : {}),
-  identity: { ...pack.identity }, guests: pack.cast.map((guest) => ({ name: `${guest.caller.firstName} ${guest.caller.surnameInitial ?? ""}`.trim(), personality: guest.preview ?? "Independent caller", headline: guest.caller.issueHeadline })),
+  identity: { ...pack.identity }, guests: pack.cast.map((guest) => ({
+    id: guest.id, name: `${guest.caller.firstName} ${guest.caller.surnameInitial ?? ""}`.trim(),
+    personality: guest.preview ?? "Independent caller", headline: guest.caller.issueHeadline, portrait: guest.portrait.url,
+  })),
 }));

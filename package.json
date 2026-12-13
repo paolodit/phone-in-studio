@@ -8,6 +8,7 @@
     "fast-uri": "3.1.9"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "node scripts/local-dev-database.mjs dev",
     "dev:next": "next dev",
     "build": "next build",

@@ -20,7 +20,8 @@ const invalid = (action: StudioControlAction, state: MachineState): never => {
 export function transitionShow(state: MachineState, action: StudioControlAction, hasNext = false): Transition {
   switch (action) {
     case "START_SHOW":
-      if (state.showStatus !== "DRAFT" && state.showStatus !== "READY") return invalid(action, state);
+      if (state.showStatus !== "DRAFT" && state.showStatus !== "READY"
+        && !(state.showStatus === "ENDED" && state.broadcastState === "SHOW_ENDED" && hasNext)) return invalid(action, state);
       return { showStatus: "LIVE", broadcastState: "SHOW_IDLE", eventType: "SHOW_STARTED" };
     case "CUE_NEXT":
       if (state.showStatus !== "LIVE" || !["SHOW_IDLE", "CALLER_ENDED", "SHOW_BREAK"].includes(state.broadcastState) || !hasNext) return invalid(action, state);

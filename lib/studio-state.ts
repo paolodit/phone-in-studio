@@ -4,6 +4,7 @@ import { globalModuleState } from "@/lib/modules";
 import { readVisualAutoplay, type VisualAutoplaySettings } from "@/lib/visual-autoplay";
 import { readBackgroundMusic, type BackgroundMusicSettings } from "@/lib/background-music";
 import { isVerdictChannel, currentHostVerdict, type HostVerdict } from "@/lib/verdict";
+import { jsonRecord } from "@/lib/caller-tags";
 
 export type StudioCaller = {
   id: string;
@@ -22,6 +23,7 @@ export type StudioCaller = {
 
 export type StudioState = {
   showStatus: ShowStatus;
+  nextGuest?: { itemId: string; portrait?: string; location: string; icebreaker?: string; packId?: string; guestId?: string };
   verdictDesk?: { queueItemId: string; saved: HostVerdict | null };
   visualAutoplay?: VisualAutoplaySettings;
   backgroundMusic?: BackgroundMusicSettings;
@@ -55,12 +57,24 @@ export async function getStudioState(showId: string): Promise<StudioState> {
     },
   });
   const current = show.queueItems.find((item) => item.id === show.currentQueueItemId) ?? null;
+  const next = show.queueItems.find(item => item.status === "QUEUED" && !item.isReserve);
+  const generation = jsonRecord(next?.caller.generation);
+  const questions = jsonRecord(next?.caller.hostSupport).suggestedQuestions;
   const modules = await globalModuleState();
   const aiHostSetting = show.moduleSettings.find((setting) => setting.key === "AI_HOST");
   const aiHostConfig = object(aiHostSetting?.config);
   const visualPolicyValue = String(aiHostConfig.visualPolicy ?? (show.hostMode === "AI_AUTONOMOUS" ? "AUTO_SHOW" : "OFF"));
   return {
     showStatus: show.status,
+    ...(next && !["CALLER_INCOMING", "CALLER_CONNECTING", "CALLER_LIVE", "CALLER_ON_HOLD"].includes(show.broadcastState) ? {
+      nextGuest: {
+        itemId: next.id, location: next.caller.location,
+        portrait: next.caller.assets.find(asset => asset.type === "PORTRAIT")?.url,
+        icebreaker: Array.isArray(questions) && typeof questions[0] === "string" ? questions[0] : undefined,
+        packId: typeof generation.packId === "string" ? generation.packId : undefined,
+        guestId: typeof generation.guestId === "string" ? generation.guestId : undefined,
+      },
+    } : {}),
     ...(current && show.broadcastState === "CALLER_LIVE" && isVerdictChannel(show.brandingConfig)
       ? { verdictDesk: { queueItemId: current.id, saved: currentHostVerdict(show.currentVerdict, current.id) } } : {}),
     visualAutoplay: readVisualAutoplay(show.brandingConfig),

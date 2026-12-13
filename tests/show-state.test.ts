@@ -22,6 +22,12 @@ describe("show state machine", () => {
     expect(transitionShow(state, "CALLER_HANGS_UP")).toMatchObject({ broadcastState: "CALLER_ENDED", eventType: "CALL_ENDED" });
   });
 
+  it("reopens a finished show for a waiting guest, but never an empty queue", () => {
+    const state: MachineState = { showStatus: "ENDED", broadcastState: "SHOW_ENDED", queueStatus: null };
+    expect(() => transitionShow(state, "START_SHOW")).toThrow(/not valid/);
+    expect(transitionShow(state, "START_SHOW", true)).toMatchObject({ showStatus: "LIVE", broadcastState: "SHOW_IDLE" });
+  });
+
   it("refuses answer before an incoming caller and refuses cue without a queue item", () => {
     const state: MachineState = { showStatus: "LIVE", broadcastState: "SHOW_IDLE", queueStatus: null };
     expect(() => transitionShow(state, "ANSWER_CALL")).toThrow(/not valid/);

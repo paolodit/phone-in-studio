@@ -1,17 +1,42 @@
 {
   "am-i-the-asshole": {
+    "guestId": "mina-care-invoice",
     "speaker": "Mina R",
     "transcript": "My brother sent a heart emoji. Lovely. It doesn't take Mum to the dentist, though, does it? So I sent him an invoice.",
-    "src": "/audio/openings/mina.mp3"
+    "src": "/audio/openings/mina.mp3",
+    "choices": [
+      { "ask": "What exactly did you bill them for?", "reply": "Thirty-six trips to the dentist, the chemist, the big shop. I took the cups of tea off. Those were mine.", "src": "/audio/openings/minabill.mp3" },
+      { "ask": "Would you actually take the money?", "reply": "I'd take a Saturday. A whole one. Where I could turn my phone off and nobody would need to know where the towels live.", "src": "/audio/openings/minasaturday.mp3" }
+    ]
   },
   "who-booked-these-guests": {
+    "guestId": "beverley-wedding-standin",
     "speaker": "Beverley C",
     "transcript": "I was hired to play the bride's mum. Fixed the hem. Made the speech. Cried on cue. Now, do I put myself down for Christmas dinner or not?",
-    "src": "/audio/openings/beverley.mp3"
+    "src": "/audio/openings/beverley.mp3",
+    "choices": [
+      { "ask": "How do you audition to be a mum?", "reply": "She made me look at three dresses. I said the second one, then quietly asked what was wrong with the first. I got the job.", "src": "/audio/openings/beverleydress.mp3" },
+      { "ask": "When did it stop being a job?", "reply": "Half past ten. She took her shoes off under the table, put her feet on my lap and fell asleep. What do you charge for that?", "src": "/audio/openings/beverleyshoes.mp3" }
+    ]
   },
   "bad-joke-hotline": {
+    "guestId": "graham-certified-dad",
     "speaker": "Graham N",
     "transcript": "My wife says my dad jokes aren't improving. But my spreadsheet says the groans are getting longer. That's engagement, surely?",
-    "src": "/audio/openings/graham.mp3"
+    "src": "/audio/openings/graham.mp3",
+    "choices": [
+      { "ask": "Give me your best one.", "reply": "I've started a business selling invisible curtains. I can't see it taking off. Now, was that a groan or a chair?", "src": "/audio/openings/grahamjoke.mp3" },
+      { "ask": "How do you score dead silence?", "reply": "I used to put zero. Now I put, pending. My brother's still thinking about one from February.", "src": "/audio/openings/grahamscore.mp3" }
+    ]
+  },
+  "the-2am-line": {
+    "guestId": "kit-arcade",
+    "speaker": "Kit M",
+    "transcript": "You know the shuttered arcade on the seafront? I've been leaving messages on their machine for three years. Tonight it rang me back.",
+    "src": "/audio/openings/kit.mp3",
+    "choices": [
+      { "ask": "What did they say?", "reply": "Not hello. Not even, who is this? Just, did you pass your driving test, Kit? And I said, which time?", "src": "/audio/openings/kittest.mp3" },
+      { "ask": "Why phone an empty arcade?", "reply": "I tried keeping a diary. A diary doesn't go beep. A beep sounds an awful lot like somebody saying, go on then.", "src": "/audio/openings/kitbeep.mp3" }
+    ]
   }
 }
